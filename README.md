@@ -45,10 +45,10 @@
 
 ### For non-Japanese speaking users
 
-You may be able to find language translation file for this plugin from [this repository](https://github.com/sigma-axis/aviutl2_translations_sigma-axis). 
+You may be able to find a language translation file for this script from [this repository](https://github.com/sigma-axis/aviutl2_translations_sigma-axis). 
 Translation files enable names and parameters of the scripts / filters to be displayed in other languages.
 
-Although, usage documentations for this plugin in languages other than Japanese are not available now.
+However, usage documentation for this script in languages other than Japanese is not available now.
 
 ##  仕組み
 
@@ -86,7 +86,7 @@ Although, usage documentations for this plugin in languages other than Japanese 
 
 機能面としては[基本的な使い方](#基本的な使い方)と同じですが，レイヤー数を節約したり配置に自由度ができたりします．
 
-- [「InlineScene_S読み出し」](#inlinescene_s読み出し)は「InlineScene_Sここまで」直下に限らず，もっと下の離れたレイヤーに置くこともできます．レイヤー配分に自由度ができます．
+- [「InlineScene_S読み出し」](#inlinescene_s読み出し)は「InlineScene_Sここまで」直下に限らず，もっと下の離れたレイヤーに置くこともできます．レイヤー配置に自由度ができます．
 
   - [「InlineScene_Sここまで」の「モード」](#モード)で `長期キャッシュ` を選んでいた場合，別フレームや別シーンでも再利用できます．
 
