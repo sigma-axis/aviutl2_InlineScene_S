@@ -153,6 +153,7 @@ extern "C" __declspec(dllexport) void RegisterPlugin(HOST_APP_TABLE* host)
 		&Filters::next_obj,
 		&Filters::next_anm,
 		&Filters::load_obj,
+		&Filters::load_anm,
 		&Filters::save_anm,
 		}) host->register_filter_plugin(table);
 

@@ -14,6 +14,7 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 #include <cstddef>
 #include <string>
 using namespace std::string_literals;
+using namespace std::string_view_literals;
 
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
@@ -21,6 +22,7 @@ using namespace std::string_literals;
 
 #include <filter2.h>
 
+#include "logging.hpp"
 #include "InlineScene_S.hpp"
 #include "InlineScene_Cache.hpp"
 #include "Filters_Common.hpp"
@@ -38,7 +40,7 @@ ANON_NS_B
 ////////////////////////////////
 bool filter_image_core(::FILTER_PROC_VIDEO* video,
 	std::wstring const& name, Cache::Image::cache_type cache_type,
-	bool restore_params, bool composite_rot)
+	std::wstring const& dest, bool restore_params, bool composite_rot)
 {
 	switch (cache_type) {
 	default:
@@ -46,11 +48,11 @@ bool filter_image_core(::FILTER_PROC_VIDEO* video,
 	{
 		auto& list = Cache::Image::scene_cache[video->scene->id];
 		list.scene_id = video->scene->id;
-		return list.load(video, name, L"object"s, restore_params, composite_rot);
+		return list.load(video, name, dest, restore_params, composite_rot);
 	}
 	case Common::cache_type::Managed:
 	{
-		return Cache::Image::managed_cache.load(video, name, L"object"s,
+		return Cache::Image::managed_cache.load(video, name, dest,
 			restore_params, composite_rot);
 	}
 	}
@@ -65,7 +67,7 @@ bool filter_sound_core(::FILTER_PROC_AUDIO* audio, std::wstring const& name, boo
 ////////////////////////////////
 // setting parameters.
 ////////////////////////////////
-namespace params
+namespace params_obj
 {
 	::FILTER_ITEM_SELECT cache_type{ Common::cache_type::option_name, static_cast<int>(Common::cache_type::default_value), Common::cache_type::list };
 	::FILTER_ITEM_STRING cache_name{ L"保存名", L"scene1" };
@@ -100,20 +102,56 @@ namespace params
 	};
 }
 
+namespace params_anm
+{
+	constinit static ::FILTER_ITEM_SELECT::ITEM list[] = {
+		{ L"shared", static_cast<int>(Common::cache_type::Shared) },
+		{ L"managed", static_cast<int>(Common::cache_type::Managed) },
+		{ nullptr, },
+	};
+	::FILTER_ITEM_SELECT cache_type{ L"mode", static_cast<int>(Common::cache_type::Managed), list };
+	::FILTER_ITEM_STRING cache_name{ L"name", L"scene1" };
+	::FILTER_ITEM_STRING destination{ L"dest", L"object" }; // "object", "tempbuffer", or "cache:****".
+
+	constexpr void* all[] = {
+		&cache_type,
+		&cache_name,
+		&destination,
+		nullptr,
+	};
+}
+
 ////////////////////////////////
 // entry points.
 ////////////////////////////////
-bool filter_image(::FILTER_PROC_VIDEO* video)
+bool filter_obj_image(::FILTER_PROC_VIDEO* video)
 {
-	using namespace params;
+	using namespace params_obj;
 	return filter_image_core(video, cache_name.value,
 		static_cast<Cache::Image::cache_type>(cache_type.value),
-		restore_params_image.value, composite_rot.value);
+		L"object"s, restore_params_image.value, composite_rot.value);
 }
-bool filter_sound(::FILTER_PROC_AUDIO* audio)
+bool filter_obj_sound(::FILTER_PROC_AUDIO* audio)
 {
-	using namespace params;
+	using namespace params_obj;
 	return filter_sound_core(audio, cache_name.value, restore_params_sound.value);
+}
+bool filter_anm_image(::FILTER_PROC_VIDEO* video)
+{
+	using namespace params_anm;
+	std::wstring const dest = destination.value;
+	if (dest == L"object"sv || dest == L"tempbuffer"sv || dest.starts_with(L"cache:"sv)) {
+		filter_image_core(video, cache_name.value,
+			static_cast<Cache::Image::cache_type>(cache_type.value), dest, false, false);
+		return true;
+	}
+	else {
+		auto const mes = std::format(
+			L"[{}] \"dest\" must be \"object\", \"tempbuffer\", or the form \"cache:****\". Got {:?}.",
+			Filters::load_anm.name, dest);
+		AviUtl2::logging::log(mes.c_str());
+		return false;
+	}
 }
 
 ANON_NS_E
@@ -121,13 +159,23 @@ ANON_NS_E
 ////////////////////////////////
 // exports.
 ////////////////////////////////
-#define FILTER_NAME	L"InlineScene_S読み出し"
+#define FILTER_NAME_OBJ	L"InlineScene_S読み出し"
 constinit ::FILTER_PLUGIN_TABLE InlineScene_S::Filters::load_obj{
 	.flag = ::FILTER_PLUGIN_TABLE::FLAG_VIDEO | ::FILTER_PLUGIN_TABLE::FLAG_AUDIO | ::FILTER_PLUGIN_TABLE::FLAG_INPUT,
-	.name = FILTER_NAME,
+	.name = FILTER_NAME_OBJ,
 	.label = PLUGIN_NAME,
-	.information = PLUGIN_INFO_FMT(FILTER_NAME, PLUGIN_VERSION, PLUGIN_AUTHOR),
-	.items = const_cast<void**>(params::all),
-	.func_proc_video = &filter_image,
-	.func_proc_audio = &filter_sound,
+	.information = PLUGIN_INFO_FMT(FILTER_NAME_OBJ, PLUGIN_VERSION, PLUGIN_AUTHOR),
+	.items = const_cast<void**>(params_obj::all),
+	.func_proc_video = &filter_obj_image,
+	.func_proc_audio = &filter_obj_sound,
+};
+
+#define FILTER_NAME_ANM	L"InlineScene_S.LoadCacheImage"
+constinit ::FILTER_PLUGIN_TABLE InlineScene_S::Filters::load_anm{
+	.flag = ::FILTER_PLUGIN_TABLE::FLAG_VIDEO | ::FILTER_PLUGIN_TABLE::FLAG_HIDEMENU,
+	.name = FILTER_NAME_ANM,
+	.label = PLUGIN_NAME,
+	.information = PLUGIN_INFO_FMT(FILTER_NAME_ANM, PLUGIN_VERSION, PLUGIN_AUTHOR),
+	.items = const_cast<void**>(params_anm::all),
+	.func_proc_video = &filter_anm_image,
 };

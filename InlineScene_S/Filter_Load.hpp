@@ -23,5 +23,5 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 
 namespace InlineScene_S::Filters
 {
-	extern ::FILTER_PLUGIN_TABLE load_obj;
+	extern ::FILTER_PLUGIN_TABLE load_obj, load_anm;
 }
