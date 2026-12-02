@@ -769,7 +769,9 @@ bool Image::managed_cache_list::save(::FILTER_PROC_VIDEO* video, std::wstring co
 	init();
 	bool success = false;
 	auto const now = clock::now();
-	if (auto const buffer = video->get_image_resource_texture2d(source.c_str());
+	if (auto const buffer = source == L"framebuffer"sv ?
+		video->get_framebuffer_texture2d() :
+		video->get_image_resource_texture2d(source.c_str());
 		buffer != nullptr) {
 		auto const desc = D3D::get_desc(buffer);
 		int const width = static_cast<int>(desc.Width), height = static_cast<int>(desc.Height);

@@ -40,6 +40,12 @@ namespace InlineScene_S::Filters::Common
 			{ names[1], static_cast<int>(Managed) },
 			{ nullptr, },
 		};
+
+		inline constinit static ::FILTER_ITEM_SELECT::ITEM list_script[] = {
+			{ L"shared", static_cast<int>(Shared) },
+			{ L"managed", static_cast<int>(Managed) },
+			{ nullptr, },
+		};
 	};
 
 	struct crop_mode_image {

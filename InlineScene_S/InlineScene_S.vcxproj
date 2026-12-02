@@ -88,6 +88,7 @@
     <ClCompile Include="InlineScene_S.cpp" />
     <ClCompile Include="logging.cpp" />
     <ClCompile Include="log_messages.cpp" />
+    <ClCompile Include="Script_Module.cpp" />
     <ClCompile Include="Settings.cpp" />
     <ClCompile Include="Setting_Dlg.cpp" />
   </ItemGroup>
@@ -104,6 +105,7 @@
     <ClInclude Include="InlineScene_S.hpp" />
     <ClInclude Include="logging.hpp" />
     <ClInclude Include="log_messages.hpp" />
+    <ClInclude Include="Script_Module.hpp" />
     <ClInclude Include="Settings.hpp" />
     <ClInclude Include="Setting_Dlg.hpp" />
     <ClInclude Include="string_service.hpp" />

@@ -29,6 +29,9 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 #include "Filter_PopNext.hpp"
 #include "Filter_Load.hpp"
 #include "Filter_Save.hpp"
+
+#include "Script_Module.hpp"
+
 #include "InlineScene_S.hpp"
 
 #include "Settings.hpp"
@@ -153,9 +156,16 @@ extern "C" __declspec(dllexport) void RegisterPlugin(HOST_APP_TABLE* host)
 		&Filters::next_obj,
 		&Filters::next_anm,
 		&Filters::load_obj,
-		&Filters::load_anm,
 		&Filters::save_anm,
+		&Filters::load_anm_script,
+		&Filters::save_anm_script,
 		}) host->register_filter_plugin(table);
+
+	// スクリプトモジュールを登録．
+	host->register_script_module_name(
+		&Module::table,
+		Module::name
+	);
 
 	// キャッシュ破棄のコールバック登録．
 	host->register_clear_cache_handler([](auto) static {

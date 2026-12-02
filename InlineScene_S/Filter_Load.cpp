@@ -15,6 +15,7 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 #include <string>
 using namespace std::string_literals;
 using namespace std::string_view_literals;
+#include <format>
 
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
@@ -102,21 +103,18 @@ namespace params_obj
 	};
 }
 
-namespace params_anm
+namespace params_scr
 {
-	constinit static ::FILTER_ITEM_SELECT::ITEM list[] = {
-		{ L"shared", static_cast<int>(Common::cache_type::Shared) },
-		{ L"managed", static_cast<int>(Common::cache_type::Managed) },
-		{ nullptr, },
-	};
-	::FILTER_ITEM_SELECT cache_type{ L"mode", static_cast<int>(Common::cache_type::Managed), list };
+	::FILTER_ITEM_SELECT cache_type{ L"mode", static_cast<int>(Common::cache_type::Managed), Common::cache_type::list_script };
 	::FILTER_ITEM_STRING cache_name{ L"name", L"scene1" };
-	::FILTER_ITEM_STRING destination{ L"dest", L"object" }; // "object", "tempbuffer", or "cache:****".
+	::FILTER_ITEM_STRING destination{ L"dst", L"object" }; // "object", "tempbuffer", or "cache:****".
 
+	::FILTER_ITEM_SEPARATOR comment{ L"This filter is intended for use in scripts." };
 	constexpr void* all[] = {
 		&cache_type,
 		&cache_name,
 		&destination,
+		&comment,
 		nullptr,
 	};
 }
@@ -136,19 +134,19 @@ bool filter_obj_sound(::FILTER_PROC_AUDIO* audio)
 	using namespace params_obj;
 	return filter_sound_core(audio, cache_name.value, restore_params_sound.value);
 }
-bool filter_anm_image(::FILTER_PROC_VIDEO* video)
+bool filter_scr_image(::FILTER_PROC_VIDEO* video)
 {
-	using namespace params_anm;
-	std::wstring const dest = destination.value;
-	if (dest == L"object"sv || dest == L"tempbuffer"sv || dest.starts_with(L"cache:"sv)) {
+	using namespace params_scr;
+	std::wstring const dst = destination.value;
+	if (dst == L"object"sv || dst == L"tempbuffer"sv || dst.starts_with(L"cache:"sv)) {
 		filter_image_core(video, cache_name.value,
-			static_cast<Cache::Image::cache_type>(cache_type.value), dest, false, false);
+			static_cast<Cache::Image::cache_type>(cache_type.value), dst, false, false);
 		return true;
 	}
 	else {
 		auto const mes = std::format(
-			L"[{}] \"dest\" must be \"object\", \"tempbuffer\", or the form \"cache:****\". Got {:?}.",
-			Filters::load_anm.name, dest);
+			L"[{}] \"dst\" must be \"object\", \"tempbuffer\", or the form \"cache:****\". Got {:?}.",
+			Filters::load_anm_script.name, dst);
 		AviUtl2::logging::log(mes.c_str());
 		return false;
 	}
@@ -170,12 +168,12 @@ constinit ::FILTER_PLUGIN_TABLE InlineScene_S::Filters::load_obj{
 	.func_proc_audio = &filter_obj_sound,
 };
 
-#define FILTER_NAME_ANM	L"InlineScene_S.LoadCacheImage"
-constinit ::FILTER_PLUGIN_TABLE InlineScene_S::Filters::load_anm{
+#define FILTER_NAME_SCR	L"InlineScene_S.Load"
+constinit ::FILTER_PLUGIN_TABLE InlineScene_S::Filters::load_anm_script{
 	.flag = ::FILTER_PLUGIN_TABLE::FLAG_VIDEO | ::FILTER_PLUGIN_TABLE::FLAG_HIDEMENU,
-	.name = FILTER_NAME_ANM,
+	.name = FILTER_NAME_SCR,
 	.label = PLUGIN_NAME,
-	.information = PLUGIN_INFO_FMT(FILTER_NAME_ANM, PLUGIN_VERSION, PLUGIN_AUTHOR),
-	.items = const_cast<void**>(params_anm::all),
-	.func_proc_video = &filter_anm_image,
+	.information = PLUGIN_INFO_FMT(FILTER_NAME_SCR, PLUGIN_VERSION, PLUGIN_AUTHOR),
+	.items = const_cast<void**>(params_scr::all),
+	.func_proc_video = &filter_scr_image,
 };
