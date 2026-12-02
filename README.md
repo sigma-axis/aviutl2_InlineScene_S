@@ -45,10 +45,11 @@
 
 ### For non-Japanese speaking users
 
-You may be able to find a language translation file for this script from [this repository](https://github.com/sigma-axis/aviutl2_translations_sigma-axis). 
-Translation files enable names and parameters of the scripts / filters to be displayed in other languages.
+You may be able to find a language translation file for this script in [this repository](https://github.com/sigma-axis/aviutl2_translations_sigma-axis).
 
-However, usage documentation for this script in languages other than Japanese is not available now.
+Translation files enable the names and parameters of the scripts / filters to be displayed in other languages.
+
+However, usage documentation for this script in languages other than Japanese is not currently available.
 
 ##  仕組み
 
