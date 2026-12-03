@@ -187,8 +187,15 @@ bool save_scene_cache_image(::FILTER_PROC_VIDEO* video, Image::scene_cache_list&
 
 	auto const params = get_object_image_param(video, source == L"object"sv);
 	int width, height;
-	bool success = video->get_image_resource_size(source.c_str(), &width, &height)
-		&& video->copy_image_resource(name.c_str(), source.c_str());
+	bool success;
+	if (source == L"framebuffer"sv) {
+		// video->get_image_resource_size() does not support framebuffer.
+		width = video->scene->width;
+		height = video->scene->height;
+		success = true;
+	}
+	else success = video->get_image_resource_size(source.c_str(), &width, &height);
+	success = success && video->copy_image_resource(name.c_str(), source.c_str());
 
 	if (success) [[likely]] map[name] = { .width = width, .height = height, .params = params };
 	return success;

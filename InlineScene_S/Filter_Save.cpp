@@ -123,16 +123,28 @@ bool filter_sound(::FILTER_PROC_AUDIO* audio)
 }
 bool filter_scr_image(::FILTER_PROC_VIDEO* video)
 {
+	constexpr auto cache_header = L"cache:"sv;
 	using namespace params_scr;
 	std::wstring const src = source.value;
-	if (src == L"object"sv || src == L"tempbuffer"sv || src == L"framebuffer"sv || src.starts_with(L"cache:"sv)) {
-		filter_image_core(video, cache_name.value,
-			static_cast<Cache::Image::cache_type>(cache_type.value), src);
+	if (src == L"object"sv || src == L"tempbuffer"sv || src == L"framebuffer"sv || src.starts_with(cache_header)) {
+		std::wstring name = cache_name.value;
+		auto const type = static_cast<Cache::Image::cache_type>(cache_type.value);
+		if (type == Cache::Image::cache_type::Shared) {
+			if (name.starts_with(cache_header)) name.erase(0, cache_header.size());
+			else {
+				auto const mes = std::format(
+					L"[{}] \"name\" must be of the form \"cache:****\" if \"mode\" is \"shared\", got {:?}.",
+					Filters::save_anm_script.name, name);
+				AviUtl2::logging::log(mes.c_str());
+				return false;
+			}
+		}
+		filter_image_core(video, name, type, src);
 		return true;
 	}
 	else {
 		auto const mes = std::format(
-			L"[{}] \"src\" must be \"object\", \"tempbuffer\", \"framebuffer\", or the form \"cache:****\". Got {:?}.",
+			L"[{}] \"src\" must be \"object\", \"tempbuffer\", \"framebuffer\", or of the form \"cache:****\", got {:?}.",
 			Filters::save_anm_script.name, src);
 		AviUtl2::logging::log(mes.c_str());
 		return false;

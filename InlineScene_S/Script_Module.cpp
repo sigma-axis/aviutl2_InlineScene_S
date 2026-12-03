@@ -61,13 +61,13 @@ struct render_param {
 
 		if (param->get_param_type(offset) == ::PARAM_TYPE::NUMBER)
 			ret.scene_id = param->get_param_int(offset);
-		else { ret.is_valid = false; param->set_error(error_mes(offset, "number"sv).c_str()); }
+		else if (ret.is_valid) { ret.is_valid = false; param->set_error(error_mes(offset, "number"sv).c_str()); }
 		if (param->get_param_type(offset + 1) == ::PARAM_TYPE::NUMBER)
 			ret.render_id = static_cast<int64_t>(param->get_param_double(offset + 1));
-		else { ret.is_valid = false; param->set_error(error_mes(offset + 1, "number"sv).c_str()); }
+		else if (ret.is_valid) { ret.is_valid = false; param->set_error(error_mes(offset + 1, "number"sv).c_str()); }
 		if (param->get_param_type(offset + 2) == ::PARAM_TYPE::BOOLEAN)
 			ret.is_ref = param->get_param_boolean(offset + 2);
-		else { ret.is_valid = false; param->set_error(error_mes(offset + 2, "boolean"sv).c_str()); }
+		else if (ret.is_valid) { ret.is_valid = false; param->set_error(error_mes(offset + 2, "boolean"sv).c_str()); }
 		return ret;
 	}
 };
@@ -92,14 +92,14 @@ struct cache_param {
 			auto const mode_str = std::string_view{ param->get_param_string(offset) };
 			if (mode_str == "managed"sv) ret.mode = cache_mode::Managed;
 			else if (mode_str == "shared"sv) ret.mode = cache_mode::Shared;
-			else {
+			else if (ret.is_valid) {
 				ret.is_valid = false;
 				param->set_error(std::format(
 					"bad argument #{}, string 'managed' or 'shared' expected.",
 					offset + 1).c_str());
 			}
 		}
-		else if (param_type != PARAM_TYPE::NONE && param_type != PARAM_TYPE::NIL) {
+		else if (ret.is_valid && param_type != PARAM_TYPE::NONE && param_type != PARAM_TYPE::NIL) {
 			ret.is_valid = false; param->set_error(error_mes(offset, "string"sv).c_str());
 		}
 		if (ret.is_valid && ret.mode == cache_mode::Shared) {
@@ -240,21 +240,28 @@ void get_cache_data(::SCRIPT_MODULE_PARAM* param)
 	}
 	case cache_param::cache_mode::Shared:
 	{
-		auto const it1 = Cache::Image::scene_cache.find(p.scene_id);
-		if (it1 != Cache::Image::scene_cache.end() &&
-			p.render_id == (p.is_ref ? it1->second.ref_render_id : it1->second.main_render_id)) {
-			auto const& list = p.is_ref ? it1->second.ref : it1->second.main;
-			auto const it = list.find(name);
-			if (it != list.end()) {
-				auto const& data = it->second;
-				w = data.width; h = data.height;
-				copy_param_to_array(data.params, ret);
+		if (name.starts_with(L"cache:"sv)) {
+			auto const it1 = Cache::Image::scene_cache.find(p.scene_id);
+			if (it1 != Cache::Image::scene_cache.end() &&
+				p.render_id == (p.is_ref ? it1->second.ref_render_id : it1->second.main_render_id)) {
+				auto const& list = p.is_ref ? it1->second.ref : it1->second.main;
+				auto const it = list.find(name);
+				if (it != list.end()) {
+					auto const& data = it->second;
+					w = data.width; h = data.height;
+					copy_param_to_array(data.params, ret);
+				}
+			}
+
+			if (w <= 0 || h <= 0) {
+				AviUtl2::logging::warn(
+					std::format(L"cannot find data for cache {:?}.", name).c_str());
+				return;
 			}
 		}
-
-		if (w <= 0 || h <= 0) {
+		else {
 			AviUtl2::logging::warn(
-				std::format(L"cannot find data for cache {:?}.", name).c_str());
+				std::format(L"cahce name must be of the form 'cache:****', got {:?}.", name).c_str());
 			return;
 		}
 		break;
