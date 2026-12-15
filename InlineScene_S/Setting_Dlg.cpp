@@ -46,7 +46,9 @@ constexpr wchar_t const* label_texts[] = {
 	L"長期キャッシュの保持期間 (分)", // Setting::cache_expire_minutes
 	L"長期キャッシュの保存先", // Setting::cache_memory_type
 	L"長期キャッシュの総ドット数", // Setting::cache_total_dots
+	L"タイムラインの右クリックメニューに登録", // Setting::register_tl_menu
 };
+constexpr wchar_t const* restart_notice_text = L"以下の設定項目は AviUtl2 の再起動後に反映";
 constexpr wchar_t const* cache_memory_type_items[] = {
 	L"GPU メモリ",
 	L"CPU メモリ",
@@ -149,6 +151,10 @@ namespace ctrl_id
 		total_edit = 1006,
 		total_label = 1007,
 
+		restart_separator = 1008,
+		restart_notice = 1009,
+		register_tl_menu = 1010,
+
 		_dummy = -1;
 }
 
@@ -228,6 +234,8 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 				.cache_total_dots = get_dlg_item_int(hwnd, ctrl_id::total_edit, total_dots) ?
 					total_dots : context->current.cache_total_dots.get(),
 				.cache_memory_type = memory_type,
+				.register_tl_menu = ::SendDlgItemMessageW(hwnd, ctrl_id::register_tl_menu,
+					BM_GETCHECK, 0, 0) == BST_CHECKED ? Setting::tl_menu::yes : Setting::tl_menu::no,
 			};
 			::DestroyWindow(hwnd);
 			return 0;
@@ -307,7 +315,9 @@ HWND create_dialog(HWND parent, HMODULE dll_hinst, HFONT gui_font, dialog_cxt& c
 	std::wstring_view const
 		min_label_text = translate(label_texts[0], HEADER_NAME),
 		memory_type_label_text = translate(label_texts[1], HEADER_NAME),
-		total_label_text = translate(label_texts[2], HEADER_NAME);
+		total_label_text = translate(label_texts[2], HEADER_NAME),
+		restart_notice_text = translate(::restart_notice_text, HEADER_NAME),
+		register_tl_menu_text = translate(label_texts[3], HEADER_NAME);
 	int memory_type_text_width = 0;
 	for (auto const item : cache_memory_type_items)
 		memory_type_text_width = std::max(memory_type_text_width,
@@ -325,11 +335,19 @@ HWND create_dialog(HWND parent, HMODULE dll_hinst, HFONT gui_font, dialog_cxt& c
 		memory_type_label_size = { memory_type_label_text_size.cx + label_tail, min_edit_size.cy },
 		total_label_text_size = measure_text_size(parent, total_label_text, gui_font),
 		total_edit_size = { total_edit_width, min_edit_size.cy },
-		total_label_size = { total_label_text_size.cx + label_tail, min_edit_size.cy };
+		total_label_size = { total_label_text_size.cx + label_tail, min_edit_size.cy },
+		restart_notice_size = measure_text_size(parent, restart_notice_text, gui_font),
+		register_tl_menu_text_size = measure_text_size(parent, register_tl_menu_text, gui_font),
+		register_tl_menu_size = {
+			register_tl_menu_text_size.cx + ::GetSystemMetricsForDpi(SM_CXMENUCHECK, dpi),
+			std::max(register_tl_menu_text_size.cy, min_edit_size.cy),
+		};
 	int const value_area_right = margin.left + std::max({
 		min_label_size.cx + col_gap + min_edit_size.cx,
 		memory_type_label_size.cx + col_gap + memory_type_combo_size.cx,
 		total_label_size.cx + col_gap + total_edit_size.cx,
+		restart_notice_size.cx + label_tail,
+		register_tl_menu_size.cx,
 		button_size.cx,
 	});
 	POINT const min_label_pos = { margin.left, margin.top },
@@ -338,9 +356,12 @@ HWND create_dialog(HWND parent, HMODULE dll_hinst, HFONT gui_font, dialog_cxt& c
 		memory_type_combo_pos = { value_area_right - memory_type_combo_size.cx, memory_type_label_pos.y },
 		total_label_pos = { margin.left, memory_type_label_pos.y + min_edit_size.cy + row_gap },
 		total_edit_pos = { value_area_right - total_edit_size.cx, total_label_pos.y },
+		restart_separator_pos = { margin.left, total_edit_pos.y + total_edit_size.cy + row_gap },
+		restart_notice_pos = { margin.left, restart_separator_pos.y + 2 + row_gap },
+		register_tl_menu_pos = { margin.left, restart_notice_pos.y + restart_notice_size.cy + row_gap },
 		button_pos = {
 			value_area_right - button_size.cx,
-			total_edit_pos.y + total_edit_size.cy + button_gap,
+			register_tl_menu_pos.y + register_tl_menu_size.cy + button_gap,
 	};
 	SIZE const client_size = {
 		button_pos.x + button_size.cx + margin.right,
@@ -446,6 +467,33 @@ HWND create_dialog(HWND parent, HMODULE dll_hinst, HFONT gui_font, dialog_cxt& c
 	set_control_font(total_edit, gui_font);
 	set_esc_hook(total_edit);
 	::SetWindowTextW(total_edit, std::to_wstring(context.current.cache_total_dots.get()).c_str());
+
+	HWND const restart_separator = ::CreateWindowExW(
+		0, WC_STATICW, nullptr,
+		WS_CHILD | WS_VISIBLE | SS_ETCHEDHORZ,
+		restart_separator_pos.x, restart_separator_pos.y, value_area_right - margin.left, 2,
+		hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(ctrl_id::restart_separator)),
+		dll_hinst, nullptr);
+	set_control_font(restart_separator, gui_font);
+
+	HWND const restart_notice = ::CreateWindowExW(
+		0, WC_STATICW, restart_notice_text.data(),
+		WS_CHILD | WS_VISIBLE | SS_LEFT,
+		restart_notice_pos.x, restart_notice_pos.y, restart_notice_size.cx, restart_notice_size.cy,
+		hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(ctrl_id::restart_notice)),
+		dll_hinst, nullptr);
+	set_control_font(restart_notice, gui_font);
+
+	HWND const register_tl_menu = ::CreateWindowExW(
+		0, WC_BUTTONW, register_tl_menu_text.data(),
+		WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
+		register_tl_menu_pos.x, register_tl_menu_pos.y, register_tl_menu_size.cx, register_tl_menu_size.cy,
+		hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(ctrl_id::register_tl_menu)),
+		dll_hinst, nullptr);
+	set_control_font(register_tl_menu, gui_font);
+	set_esc_hook(register_tl_menu);
+	::SendMessageW(register_tl_menu, BM_SETCHECK,
+		context.current.register_tl_menu.get() == Setting::tl_menu::yes ? BST_CHECKED : BST_UNCHECKED, 0);
 
 	HWND const ok_button = ::CreateWindowExW(
 		0, WC_BUTTONW, L"OK",

@@ -37,6 +37,13 @@ namespace InlineScene_S::Settings
 			};
 			constexpr static id min = id::gpu, max = id::cpu;
 		};
+		struct tl_menu {
+			enum id : int32_t {
+				no = 0,
+				yes = 1,
+			};
+			constexpr static id min = id::no, max = id::yes;
+		};
 		template<class T, T::id def_val>
 		struct prop_enum {
 			using host = T;
@@ -59,11 +66,13 @@ namespace InlineScene_S::Settings
 		prop_num<int32_t, 2, 1, 60> cache_expire_minutes{};
 		prop_num<int64_t, 16'000'000, 16'000'000, 512'000'000> cache_total_dots{};
 		prop_enum<memory_type, memory_type::gpu> cache_memory_type{};
+		prop_enum<tl_menu, tl_menu::yes> register_tl_menu{};
 
 		constexpr Setting& clamp() {
 			cache_expire_minutes.clamp();
 			cache_total_dots.clamp();
 			cache_memory_type.clamp();
+			register_tl_menu.clamp();
 			return *this;
 		}
 	} settings = {};

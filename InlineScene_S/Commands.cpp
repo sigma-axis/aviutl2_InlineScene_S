@@ -19,8 +19,6 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 using namespace std::string_literals;
 using namespace std::string_view_literals;
 
-#include <format>
-#include <ranges>
 #include <algorithm>
 
 #define NOMINMAX

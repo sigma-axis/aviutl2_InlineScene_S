@@ -225,6 +225,7 @@ std::map<std::string_view, field_desc<Setting>> const setting_fields = {
 	field(cache_expire_minutes),
 	field(cache_total_dots),
 	field(cache_memory_type),
+	field(register_tl_menu),
 
 #undef field
 };
