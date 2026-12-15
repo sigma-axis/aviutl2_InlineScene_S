@@ -76,6 +76,7 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="Commands.cpp" />
     <ClCompile Include="d3d_service.cpp" />
     <ClCompile Include="Filters_Common.cpp" />
     <ClCompile Include="Filter_Load.cpp" />
@@ -93,6 +94,7 @@
     <ClCompile Include="Setting_Dlg.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Commands.hpp" />
     <ClInclude Include="d3d_service.hpp" />
     <ClInclude Include="Filters_Common.hpp" />
     <ClInclude Include="Filter_Load.hpp" />

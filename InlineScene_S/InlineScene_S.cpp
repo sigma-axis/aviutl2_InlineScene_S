@@ -31,6 +31,7 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 #include "Filter_Save.hpp"
 
 #include "Script_Module.hpp"
+#include "Commands.hpp"
 
 #include "InlineScene_S.hpp"
 
@@ -198,4 +199,8 @@ extern "C" __declspec(dllexport) void RegisterPlugin(HOST_APP_TABLE* host)
 	AviUtl2::finalizing::RegisterFinalize([] static {
 		Settings::save(setting_file_path(ext), Settings::settings);
 	});
+
+	// 編集コマンドの登録．
+	host->register_edit_menu_param(L"InlineScene_S\\InlineScene_Sで囲う", nullptr, InlineScene_S::Commands::surround_selected_objects);
+	host->register_object_menu_param(L"InlineScene_Sで囲う", nullptr, InlineScene_S::Commands::surround_selected_objects);
 }
