@@ -183,6 +183,14 @@ void trim_scene_cache_image(::FILTER_PROC_VIDEO* video, Image::scene_cache_list&
 bool save_scene_cache_image(::FILTER_PROC_VIDEO* video, Image::scene_cache_list& self, bool is_ref, int64_t render_id,
 	std::wstring const& name, std::wstring const& source)
 {
+	constexpr auto cache_header = L"cache:"sv;
+	if (source.starts_with(cache_header) &&
+		std::wstring_view{ source }.substr(cache_header.size()) == name) {
+		auto const mes = std::format(L"Tried to copy to the same buffer. (Name: {:?}.)", source);
+		AviUtl2::logging::warn(mes.c_str());
+		return false;
+	}
+
 	auto& map = is_ref ? self.ref : self.main;
 
 	auto const params = get_object_image_param(video, source == L"object"sv);
@@ -203,6 +211,14 @@ bool save_scene_cache_image(::FILTER_PROC_VIDEO* video, Image::scene_cache_list&
 bool load_scene_cache_image(::FILTER_PROC_VIDEO* video, Image::scene_cache_list& list, bool is_ref, int64_t render_id,
 	std::wstring const& name, std::wstring const& dest, bool restore_params, bool composite_rot)
 {
+	constexpr auto cache_header = L"cache:"sv;
+	if (dest.starts_with(cache_header) &&
+		std::wstring_view{ dest }.substr(cache_header.size()) == name) {
+		auto const mes = std::format(L"Tried to copy to the same buffer. (Name: {:?}.)", dest);
+		AviUtl2::logging::warn(mes.c_str());
+		return false;
+	}
+
 	auto& map = is_ref ? list.ref : list.main;
 	auto const it = map.find(name);
 	if (it == map.end()) {

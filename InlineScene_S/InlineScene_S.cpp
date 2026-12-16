@@ -202,7 +202,7 @@ extern "C" __declspec(dllexport) void RegisterPlugin(HOST_APP_TABLE* host)
 
 	// 編集コマンドの登録．
 #define surround_tl_menu_name L"InlineScene_Sで囲う"
-	host->register_edit_menu_param(L"InlineScene_S\\" surround_tl_menu_name,
+	host->register_edit_menu_param(PLUGIN_NAME L"\\" surround_tl_menu_name,
 		nullptr, InlineScene_S::Commands::surround_selected_objects);
 	if (Settings::settings.register_tl_menu.value != Settings::Setting::tl_menu::no)
 		host->register_object_menu_param(surround_tl_menu_name,
