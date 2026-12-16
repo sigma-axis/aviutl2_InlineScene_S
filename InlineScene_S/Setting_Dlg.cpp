@@ -307,9 +307,10 @@ HWND create_dialog(HWND parent, HMODULE dll_hinst, HFONT gui_font, dialog_cxt& c
 		scale_by_dpi(80, dpi),
 		scale_by_dpi(20, dpi),
 	};
-	int const row_gap = scale_by_dpi(4, dpi), col_gap = scale_by_dpi(8, dpi);
-	int const min_edit_width = scale_by_dpi(52, dpi), total_edit_width = scale_by_dpi(72, dpi);
-	int const label_tail = scale_by_dpi(8, dpi), button_gap = scale_by_dpi(12, dpi);
+	int const row_gap = scale_by_dpi(4, dpi), col_gap = scale_by_dpi(8, dpi),
+		row_sep = scale_by_dpi(6, dpi),
+		min_edit_width = scale_by_dpi(52, dpi), total_edit_width = scale_by_dpi(72, dpi),
+		label_tail = scale_by_dpi(8, dpi), button_gap = scale_by_dpi(12, dpi);
 
 	// measure text.
 	std::wstring_view const
@@ -356,9 +357,9 @@ HWND create_dialog(HWND parent, HMODULE dll_hinst, HFONT gui_font, dialog_cxt& c
 		memory_type_combo_pos = { value_area_right - memory_type_combo_size.cx, memory_type_label_pos.y },
 		total_label_pos = { margin.left, memory_type_label_pos.y + min_edit_size.cy + row_gap },
 		total_edit_pos = { value_area_right - total_edit_size.cx, total_label_pos.y },
-		restart_separator_pos = { margin.left, total_edit_pos.y + total_edit_size.cy + row_gap },
+		restart_separator_pos = { margin.left, total_edit_pos.y + total_edit_size.cy + row_sep },
 		restart_notice_pos = { margin.left, restart_separator_pos.y + 2 + row_gap },
-		register_tl_menu_pos = { margin.left, restart_notice_pos.y + restart_notice_size.cy + row_gap },
+		register_tl_menu_pos = { margin.left, restart_notice_pos.y + restart_notice_size.cy + row_sep },
 		button_pos = {
 			value_area_right - button_size.cx,
 			register_tl_menu_pos.y + register_tl_menu_size.cy + button_gap,

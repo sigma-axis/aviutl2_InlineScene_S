@@ -43,81 +43,94 @@ ANON_NS_B;
 ////////////////////////////////
 namespace aliases
 {
-	namespace begin
+	constexpr size_t index(bool has_image, bool has_sound)
 	{
-		constexpr auto both = u8R"(
+		return has_image == has_sound ? 0 : has_image ? 1 : 2;
+	}
+	constexpr std::u8string_view begin[] = {
+		u8R"(
 [Object]
 [Object.0]
 effect.name=InlineScene_Sここから
 [Object.1]
 effect.name=映像再生
-)"sv;
-		constexpr auto image = u8R"(
+)"sv, u8R"(
 [Object]
 [Object.0]
 effect.name=InlineScene_Sここから
 [Object.1]
 effect.name=標準描画
-)"sv;
-		constexpr auto sound = u8R"(
+)"sv, u8R"(
 [Object]
 [Object.0]
 effect.name=InlineScene_Sここから
 [Object.1]
 effect.name=音声再生
-)"sv;
-	}
-	namespace end
-	{
-		constexpr auto both = u8R"(
+)"sv,
+	};
+	constexpr std::u8string_view end[] = {
+		u8R"(
 [Object]
 [Object.0]
 effect.name=InlineScene_Sここまで
+オブジェクトとして表示・再生=1
+追加余白.hide=1
 [Object.1]
 effect.name=映像再生
-)"sv;
-		constexpr auto image = u8R"(
+)"sv, u8R"(
 [Object]
 [Object.0]
 effect.name=InlineScene_Sここまで
+オブジェクトとして表示・再生=1
+追加余白.hide=1
 [Object.1]
 effect.name=標準描画
-)"sv;
-		constexpr auto sound = u8R"(
+)"sv, u8R"(
 [Object]
 [Object.0]
 effect.name=InlineScene_Sここまで
+オブジェクトとして表示・再生=1
+追加余白.hide=1
 [Object.1]
 effect.name=音声再生
-)"sv;
+)"sv,
+	};
+}
+bool check_space(EDIT_SECTION* edit, int layer, int frame_begin, int frame_end)
+{
+	auto const obj = edit->find_object(layer, frame_begin);
+	if (obj != nullptr) {
+		auto const rng = edit->get_object_layer_frame(obj);
+		return rng.start > frame_end;
 	}
+	return true;
 }
 bool check_space(EDIT_SECTION* edit, int layer, int frame_begin, int frame_end, auto&& pred_exception)
 {
-	int f = frame_begin;
-	while (f <= frame_end) {
+	for (int f = frame_begin; f <= frame_end; f++) {
 		auto const obj = edit->find_object(layer, f);
 		if (obj == nullptr) break;
 		auto const rng = edit->get_object_layer_frame(obj);
 		if (!pred_exception(obj) && rng.start <= frame_end) return false;
-		f = rng.end + 1;
+		f = std::max(f, rng.end);
 	}
 	return true;
 }
-void embrace_selected_objects_core(EDIT_SECTION* edit)
+void surround_selected_objects_core(EDIT_SECTION* edit)
 {
 	int const num_sel_obj = edit->get_selected_object_num();
 	if (num_sel_obj <= 0) {
-		AviUtl2::logging::warn(L"No objects selected!");
+		AviUtl2::logging::warn(L"[Surround with InlineScene_S] No objects selected!");
 		return;
 	}
 
-	// determine the range of the selected objects ("holes" are filled).
+	// determine the range of the selected objects ("holes" are filled), and their image/sound types.
 	struct range {
 		int start, end;
 		constexpr int length() const { return end - start + 1; }
 	};
 	std::map<int, range> sel_range{};
+	bool has_image = false, has_sound = false;
 	for (int i = 0; i < num_sel_obj; i++) {
 		auto const obj = edit->get_selected_object(i);
 		auto const rng = edit->get_object_layer_frame(obj);
@@ -127,9 +140,26 @@ void embrace_selected_objects_core(EDIT_SECTION* edit)
 			r.start = std::min(r.start, rng.start);
 			r.end = std::max(r.end, rng.end);
 		}
+
+		// determine the object is image-only, sound-only or both mixed.
+		if (!has_image || !has_sound) {
+			int const n = edit->get_effect_list(obj, nullptr, 0);
+			if (n <= 0) continue;
+			std::vector<EFFECT_HANDLE> effs{};
+			effs.resize(n);
+			if (n != edit->get_effect_list(obj, effs.data(), n)) continue;
+			for (auto const e : effs) {
+				int type, flag;
+				if (!edit->get_effect_type_flag(e, &type, &flag)) continue;
+				if (type != EDIT_HANDLE::EFFECT_TYPE_OUTPUT) continue; // ignore filters other than output.
+				has_image = has_image || ((flag & EDIT_HANDLE::EFFECT_FLAG_VIDEO) != 0);
+				has_sound = has_sound || ((flag & EDIT_HANDLE::EFFECT_FLAG_AUDIO) != 0);
+				break; // at most one output filter can exist for an object.
+			}
+		}
 	}
 
-	// determine the target objects being embraced.
+	// determine the target objects being surrounded.
 	std::map<OBJECT_HANDLE, OBJECT_LAYER_FRAME> objects{};
 	range frame_range{ edit->info->frame_max + 1, -1 },
 		layer_range{ edit->info->layer_max + 1, -1 };
@@ -152,45 +182,29 @@ void embrace_selected_objects_core(EDIT_SECTION* edit)
 	int begin_layer = -1, end_layer = -1, move_layer = 0;
 
 	// first, check the layers above and below.
-	if (layer_range.start > 0) {
-		bool ok = true;
-		auto obj = edit->find_object(layer_range.start - 1, frame_range.start);
-		if (obj != nullptr) {
-			auto const rng = edit->get_object_layer_frame(obj);
-			if (rng.start <= frame_range.end) ok = false;
-		}
-		obj = edit->find_object(layer_range.end + 1, frame_range.start);
-		if (obj != nullptr) {
-			auto const rng = edit->get_object_layer_frame(obj);
-			if (rng.start <= frame_range.end) ok = false;
-		}
-		if (ok) {
-			begin_layer = layer_range.start - 1;
-			end_layer = layer_range.end + 1;
-		}
+	if (layer_range.start > 0 &&
+		check_space(edit, layer_range.start - 1, frame_range.start, frame_range.end) &&
+		check_space(edit, layer_range.end + 1, frame_range.start, frame_range.end)) {
+		begin_layer = layer_range.start - 1;
+		end_layer = layer_range.end + 1;
 	}
 
 	// second, check the space to move objects one layer down.
 	if (begin_layer == end_layer) {
-		bool ok = true;
+		bool successful = true;
 		for (auto const& [layer, r] : sel_range) {
-			if (!ok) break;
-			ok = check_space(edit, layer + 1, r.start, r.end,
+			if (!successful) break;
+			successful = check_space(edit, layer + 1, r.start, r.end,
 				[&](auto obj) { return objects.contains(obj); });
 		}
 
-		if (ok) {
-			// confirmed that objects can move. next, check the space to place new objects.
-			ok = check_space(edit, layer_range.start, frame_range.start, frame_range.end,
-				[&](auto obj) { return objects.contains(obj); });
-			auto obj = edit->find_object(layer_range.end + 2, frame_range.start);
-			if (obj != nullptr) {
-				auto const rng = edit->get_object_layer_frame(obj);
-				if (rng.start <= frame_range.end) ok = false;
-			}
-		}
+		// confirmed that objects can move. next, check the space to place new objects.
+		successful = successful &&
+			check_space(edit, layer_range.start, frame_range.start, frame_range.end,
+				[&](auto obj) { return objects.contains(obj); }) &&
+			check_space(edit, layer_range.end + 2, frame_range.start, frame_range.end);
 
-		if (ok) {
+		if (successful) {
 			begin_layer = layer_range.start;
 			end_layer = layer_range.end + 2;
 			move_layer = +1;
@@ -199,25 +213,20 @@ void embrace_selected_objects_core(EDIT_SECTION* edit)
 
 	// third, check the space to move objects one layer up.
 	if (begin_layer == end_layer && layer_range.start > 1) {
-		bool ok = true;
+		bool successful = true;
 		for (auto const& [layer, r] : sel_range) {
-			if (!ok) break;
-			ok = check_space(edit, layer - 1, r.start, r.end,
+			if (!successful) break;
+			successful = check_space(edit, layer - 1, r.start, r.end,
 				[&](auto obj) { return objects.contains(obj); });
 		}
 
-		if (ok) {
-			// confirmed that objects can move. next, check the space to place new objects.
-			ok = check_space(edit, layer_range.end, frame_range.start, frame_range.end,
+		// confirmed that objects can move. next, check the space to place new objects.
+		successful = successful &&
+			check_space(edit, layer_range.start - 2, frame_range.start, frame_range.end) &&
+			check_space(edit, layer_range.end, frame_range.start, frame_range.end,
 				[&](auto obj) { return objects.contains(obj); });
-			auto obj = edit->find_object(layer_range.start - 2, frame_range.start);
-			if (obj != nullptr) {
-				auto const rng = edit->get_object_layer_frame(obj);
-				if (rng.start <= frame_range.end) ok = false;
-			}
-		}
 
-		if (ok) {
+		if (successful) {
 			begin_layer = layer_range.start - 2;
 			end_layer = layer_range.end;
 			move_layer = -1;
@@ -225,7 +234,7 @@ void embrace_selected_objects_core(EDIT_SECTION* edit)
 	}
 
 	if (begin_layer == end_layer) {
-		AviUtl2::logging::warn(L"No space to place new objects!");
+		AviUtl2::logging::warn(L"[Surround with InlineScene_S] No space to place new objects!");
 		return;
 	}
 
@@ -236,9 +245,7 @@ void embrace_selected_objects_core(EDIT_SECTION* edit)
 		std::sort(seq.begin(), seq.end(), [&](OBJECT_HANDLE l, OBJECT_HANDLE r) {
 			auto const& r1 = objects[l];
 			auto const& r2 = objects[r];
-			if (r1.layer < r2.layer) return true;
-			if (r1.layer > r2.layer) return false;
-			return r1.start < r2.start;
+			return r1.layer < r2.layer;
 		});
 		if (move_layer > 0) std::reverse(seq.begin(), seq.end());
 
@@ -248,35 +255,11 @@ void embrace_selected_objects_core(EDIT_SECTION* edit)
 		}
 	}
 
-	// determine the selected objects are image-only, sound-only or both mixed.
-	bool has_image = false, has_sound = false;
-	for (auto const& [obj, _] : objects) {
-		int const n = edit->get_effect_list(obj, nullptr, 0);
-		if (n <= 0) continue;
-		std::vector<EFFECT_HANDLE> effs{};
-		effs.resize(n);
-		if (n != edit->get_effect_list(obj, effs.data(), n)) continue;
-		for (auto const e : effs) {
-			int type, flag;
-			if (!edit->get_effect_type_flag(e, &type, &flag)) continue;
-			if (type != EDIT_HANDLE::EFFECT_TYPE_OUTPUT) continue; // ignore filters other than output.
-			if ((flag & EDIT_HANDLE::EFFECT_FLAG_VIDEO) != 0) has_image = true;
-			if ((flag & EDIT_HANDLE::EFFECT_FLAG_AUDIO) != 0) has_sound = true;
-		}
-		if (has_image && has_sound) break; // no need to look any more.
-	}
-	if (!has_image && !has_sound) has_image = has_sound = true; // fallback.
-
 	// insert the two new objects.
-	auto const& alias_begin =
-		(has_image && has_sound) ? aliases::begin::both :
-		has_image ? aliases::begin::image : aliases::begin::sound;
-	auto const& alias_end =
-		(has_image && has_sound) ? aliases::end::both :
-		has_image ? aliases::end::image : aliases::end::sound;
-	edit->create_object_from_alias(reinterpret_cast<char const*>(alias_begin.data()),
+	auto const alias_idx = aliases::index(has_image, has_sound);
+	edit->create_object_from_alias(reinterpret_cast<char const*>(aliases::begin[alias_idx].data()),
 		begin_layer, frame_range.start, frame_range.length());
-	edit->create_object_from_alias(reinterpret_cast<char const*>(alias_end.data()),
+	edit->create_object_from_alias(reinterpret_cast<char const*>(aliases::end[alias_idx].data()),
 		end_layer, frame_range.start, frame_range.length());
 }
 
@@ -288,5 +271,5 @@ ANON_NS_E
 
 void Commands::surround_selected_objects(void*)
 {
-	AviUtl2::edit_handle->call_edit_section(embrace_selected_objects_core);
+	AviUtl2::edit_handle->call_edit_section(surround_selected_objects_core);
 }
