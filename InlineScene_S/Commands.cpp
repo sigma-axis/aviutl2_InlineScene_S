@@ -119,7 +119,7 @@ bool check_space(EDIT_SECTION* edit, int layer, int frame_begin, int frame_end, 
 void surround_selected_objects_core(EDIT_SECTION* edit)
 {
 	int const num_sel_obj = edit->get_selected_object_num();
-	if (num_sel_obj <= 0) {
+	if (num_sel_obj <= 0 && edit->get_focus_object() == nullptr) {
 		AviUtl2::logging::warn(L"[Surround with InlineScene_S] No objects selected!");
 		return;
 	}
@@ -131,8 +131,8 @@ void surround_selected_objects_core(EDIT_SECTION* edit)
 	};
 	std::map<int, range> sel_range{};
 	bool has_image = false, has_sound = false;
-	for (int i = 0; i < num_sel_obj; i++) {
-		auto const obj = edit->get_selected_object(i);
+	for (int i = 0; num_sel_obj > 0 ? i < num_sel_obj : i == 0; i++) {
+		auto const obj = num_sel_obj > 0 ? edit->get_selected_object(i) : edit->get_focus_object();
 		auto const rng = edit->get_object_layer_frame(obj);
 		if (auto const [it, is_new] = sel_range.try_emplace(rng.layer, rng.start, rng.end);
 			!is_new) {
