@@ -34,7 +34,7 @@
 
   http://spring-fragrance.mints.ne.jp/aviutl
 
-  - `2.1.19a` で動作確認済み．
+  - `2.1.22` で動作確認済み．
 
 ## 導入方法
 
@@ -553,12 +553,162 @@ AviUtl2 の他スクリプトからも利用できるという点では汎用性
 
 同様に，これらの影響下 (「クリッピングオブジェクト」の直下のレイヤーや，「上のオブジェクトでクリッピング」の直上のレイヤー) にも inline scene の開始終了処理は配置しないでください (こちらは警告メッセージは出力されません).
 
-## TIPS
+##  スクリプト用の追加機能
+
+このプラグインの機能をスクリプト側からも利用できるように，上記以外のフィルタ効果やスクリプトモジュールを追加しています．
+
+### 追加のフィルタ効果
+
+これらのフィルタ効果は `FILTER_PLUGIN_TABLE::FLAG_HIDEMENU` フラグ (Lua での `--hidemenu` に相当) が設定されているため，通常の GUI からは使用できません．
+
+1.  `InlineScene_S.Save`
+
+    [「InlineScene_S単品保存」](#inlinescene_s単品保存)と類似の機能で，次のように呼び出します．
+
+    ```lua
+    obj.effect("InlineScene_S.Save",
+      -- "mode": キャッシュのモード．既定値は "managed".
+      --   "managed": 長期キャッシュ．
+      --   "shared": 一時キャッシュ．
+      "mode", "managed",
+
+      -- "name": 保存名．既定値は "scene1".
+      -- 一時キャッシュの場合は "cache:" から始まる文字列を指定すること．
+      "name", "scene1",
+
+      -- "src": 保存元のバッファ名．既定値は "object".
+      --   "object": 現在のオブジェクトのバッファ．
+      --   "tempbuffer": 仮想バッファ．
+      --   "framebuffer": フレームバッファ．
+      --   "cache:": 一時キャッシュ．
+      "src", "object",
+    )
+    ```
+
+    - 引数が不正な場合は，オブジェクトが未設定状態になる (`obj.w == 0 and obj.h == 0`).
+
+1.  `InlineScene_S.Load`
+
+    [「InlineScene_S読み出し」](#inlinescene_s読み出し)と類似の機能で，次のように呼び出します．
+
+    ```lua
+    obj.effect("InlineScene_S.Load",
+      -- "mode": キャッシュのモード．既定値は "managed".
+      --   "managed": 長期キャッシュ．
+      --   "shared": 一時キャッシュ．
+      "mode", "managed",
+
+      -- "name": 保存名．既定値は "scene1".
+      -- 一時キャッシュの場合は "cache:" から始まる文字列を指定すること．
+      "name", "scene1",
+
+      -- "dst": 読み出し先のバッファ名．既定値は "object".
+      --   "object": 現在のオブジェクトのバッファ．
+      --   "tempbuffer": 仮想バッファ．
+      --   "cache:": 一時キャッシュ．
+      "dst", "object",
+    )
+    ```
+
+    - 引数が不正な場合は，オブジェクトが未設定状態になる (`obj.w == 0 and obj.h == 0`).
+    - 「InlineScene_S読み出し」とは異なり，`obj.ox` や `obj.rz` などのパラメタは変化しない．[スクリプトモジュール](#スクリプトモジュール)からこれらのパラメタを取得して，スクリプト側から設定できる．
+
+### スクリプトモジュール
+
+スクリプト内で `local InlineScene_S = obj.module("InlineScene_S")` と書くことで，次の関数が使えるようになります．
+
+1.  `InlineScene_S.get_cache_list`
+
+    キャッシュの保存名を列挙する関数で，次のように呼び出します．
+
+    ```lua
+    -- 長期キャッシュのリストを取得．引数の "managed" は省略できる．
+    local list1 = InlineScene_S.get_cache_list("managed")
+
+    -- 一時キャッシュのリストを取得．
+    local list2 = InlineScene_S.get_cache_list("shared",
+      obj.scene_id, obj.getinfo("rendering_id"), obj.getinfo("reference_frame"))
+
+    local size1 = list1["scene1"] -- 長期キャッシュの "scene1".
+    local size2 = list2["cache:scene1"] -- 一時キャッシュの "cache:scene1".
+    if size1 ~= nil then -- 存在しないなら nil.
+      -- size1 や size2 は number 型で，上位 16 bit が幅，下位 16 bit が高さ．
+      local width, height = size1 >> 16, size1 & 0xffff
+      -- width = math.floor(size1 / 2 ^ 16); height = size1 % 2 ^ 16;
+    end
+    ```
+
+    - 引数が不正な場合などは，エラーを発生させる．
+
+1.  `InlineScene_S.get_cache_data`
+
+    キャッシュに関連付けられて保存されている，`obj.ox` や `obj.rz` などのパラメタを取得する関数で，次のように呼び出します．
+
+    ```lua
+    -- 長期キャッシュのパラメタを取得．引数の "managed" は省略できる．
+    local p1, w1, h1 = InlineScene_S.get_cache_data("scehe1", "managed")
+
+    -- 一時キャッシュのパラメタを取得．
+    local p2, w2, h2 = InlineScene_S.get_cache_data("cache:scehe1", "shared",
+      obj.scene_id, obj.getinfo("rendering_id"), obj.getinfo("reference_frame"))
+
+    -- p1, p2 は table 型で，.ox や .rz などのパラメタを格納．
+    obj.ox, obj.oy, obj.oz,
+      obj.rx, obj.ry, obj.rz,
+      obj.sx, obj.sy, obj.sz,
+      obj.cx, obj.cy, obj.cz,
+      obj.alpha =
+      p1.ox, p1.oy, p1.oz,
+      p1.rx, p1.ry, p1.rz,
+      p1.sx, p1.sy, p1.sz,
+      p1.cx, p1.cy, p1.cz,
+      p1.alpha
+
+    -- w1, w2 はキャッシュのピクセル幅，h1, h2 はピクセル高さ．
+    ```
+
+    - 引数が不正な場合は，エラーを発生させる．
+    - 対象キャッシュが存在しないなどで取得できない場合，戻り値なしで警告メッセージをログに記録．
+
+1.  `InlineScene_S.get_inline_scene_depth`
+
+    InlineScene_S の仮想シーンの入れ子深さを取得する関数です．
+
+    - 将来的にはスクリプト経由でも，[「InlineScene_Sここから」](#inlinescene_sここから)や[「InlineScene_Sここまで」](#inlinescene_sここまで)に相当する機能を作るかもと考えて用意．
+
+    ```lua
+    local depth = InlineScene_S.get_inline_scene_depth(
+      obj.scene_id, obj.getinfo("rendering_id"), obj.getinfo("reference_frame"))
+    -- depth は 0 以上の整数で，0 だと inline scene なし．
+    ```
+
+    - 引数が不正な場合は，エラーを発生させる．
+
+1.  `InlineScene_S.version`
+
+    InlineScene_S プラグインのバージョンを文字列で取得．
+
+    ```lua
+    local version = InlineScene_S.version()
+
+    -- version は "v1.20" などの文字列．
+    if tonumber(version:match("^v([%d%.]+)")) >= 1.20 then
+      -- ...
+    end
+    ```
+
+##  TIPS
 
 1.  Inline scene は入れ子にできます --- inline scene の中にまた「子 inline scene」を配置することもできます．
 
 1.  Inline scene の中にはシーンチェンジも配置することができます．
 
+
+##  次の改版予定
+
+- **v1.20** (2026-??-??)
+
+  - スクリプト用の機能を追加．
 
 ##  改版履歴
 
