@@ -353,7 +353,7 @@ OFF の場合，画像・音声を，キャッシュとして名前を付けて�
 
 複数選択したオブジェクトの上下に[「InlineScene_Sここから」](#inlinescene_sここから)と[「InlineScene_Sここまで」](#inlinescene_sここまで)の 2 つのオブジェクトを配置します．
 
-TODO: image.
+![コマンドの実行例](https://github.com/user-attachments/assets/db6429fd-8955-45c5-b59e-42bc727e4002)
 
 - 上下に空白がない場合は，上下に 1 レイヤーまで動かして空白を見繕います．それでも空白を確保できない場合は何もしません．
 
