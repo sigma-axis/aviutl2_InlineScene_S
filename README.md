@@ -681,13 +681,13 @@ AviUtl2 の他スクリプトからも利用できるという点では汎用性
     local p2, w2, h2 = InlineScene_S.get_cache_data("cache:scene1", "shared",
       obj.scene_id, obj.getinfo("rendering_id"), obj.getinfo("reference_frame"))
 
-    -- p1, p2 は table 型で，.ox や .rz などのパラメタを格納．
+    -- p1, p2 は table 型で，.x や .rz などのパラメタを格納．
     obj.ox, obj.oy, obj.oz,
       obj.rx, obj.ry, obj.rz,
       obj.sx, obj.sy, obj.sz,
       obj.cx, obj.cy, obj.cz,
       obj.alpha =
-      p1.ox, p1.oy, p1.oz,
+      p1.x, p1.y, p1.z, -- .ox, .oy, .oz ではないことに注意．
       p1.rx, p1.ry, p1.rz,
       p1.sx, p1.sy, p1.sz,
       p1.cx, p1.cy, p1.cz,
