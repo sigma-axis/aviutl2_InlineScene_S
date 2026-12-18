@@ -721,9 +721,7 @@ AviUtl2 の他スクリプトからも利用できるという点では汎用性
     local version = InlineScene_S.version()
 
     -- version は "v1.20" などの文字列．
-    if tonumber(version:match("^v([%d%.]+)")) >= 1.20 then
-      -- ...
-    end
+    assert(tonumber(version:match("^v([%d%.]+)")) >= 1.20);
     ```
 
 ##  TIPS

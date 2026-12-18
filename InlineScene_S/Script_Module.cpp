@@ -178,10 +178,10 @@ void get_cache_list(::SCRIPT_MODULE_PARAM* param)
 	[[unlikely]] default: return;
 	}
 	std::vector<char const*> names = { std::from_range, items
-		| std::views::transform([](auto const& p) {return p.first.c_str(); })
+		| std::views::transform([](auto const& p) { return p.first.c_str(); })
 	};
 	std::vector<int32_t> sizes = { std::from_range, items
-		| std::views::transform([](auto const& p) {return p.second; })
+		| std::views::transform([](auto const& p) { return p.second; })
 	};
 	param->push_result_table_int(names.data(), sizes.data(), static_cast<int>(names.size()));
 }
