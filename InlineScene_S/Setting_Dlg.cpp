@@ -138,25 +138,23 @@ static void clamp_edit_value(HWND hwnd, int id)
 ////////////////////////////////
 // window message handler.
 ////////////////////////////////
-namespace ctrl_id
-{
-	constexpr int
+struct ctrl_id {
+	enum id : int {
 		min_edit = 1001,
-		min_spin = 1002,
-		min_label = 1003,
+		min_spin,
+		min_label,
 
-		memory_type_combo = 1004,
-		memory_type_label = 1005,
+		memory_type_combo,
+		memory_type_label,
 
-		total_edit = 1006,
-		total_label = 1007,
+		total_edit,
+		total_label,
 
-		restart_separator = 1008,
-		restart_notice = 1009,
-		register_tl_menu = 1010,
-
-		_dummy = -1;
-}
+		restart_separator,
+		restart_notice,
+		register_tl_menu,
+	};
+};
 
 LRESULT CALLBACK esc_hook_func(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam,
 	UINT_PTR id, DWORD_PTR)
