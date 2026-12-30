@@ -59,11 +59,6 @@ constexpr int scale_by_dpi(int value, int dpi)
 	return (value * dpi + 48) / 96;
 }
 
-constexpr int descale_by_dpi(int value, int dpi)
-{
-	return (value * 96 + (dpi >> 1)) / dpi;
-}
-
 HFONT create_caption_font()
 {
 	if (::NONCLIENTMETRICSW ncm{ .cbSize = sizeof(ncm) };
@@ -156,25 +151,6 @@ struct ctrl_id {
 	};
 };
 
-LRESULT CALLBACK esc_hook_func(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam,
-	UINT_PTR id, DWORD_PTR)
-{
-	if ((msg == WM_GETDLGCODE || msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) &&
-		wparam == VK_ESCAPE) {
-		// close the host window on ESC key.
-		::PostMessageW(::GetParent(hwnd), WM_CLOSE, 0, 0);
-		return 0;
-	}
-	if (msg == WM_NCDESTROY)
-		::RemoveWindowSubclass(hwnd, &esc_hook_func, id);
-
-	return ::DefSubclassProc(hwnd, msg, wparam, lparam);
-}
-void set_esc_hook(HWND hwnd)
-{
-	::SetWindowSubclass(hwnd, &esc_hook_func, reinterpret_cast<UINT_PTR>(&set_esc_hook), 0);
-}
-
 LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 {
 	switch (msg) {
@@ -236,6 +212,11 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 					BM_GETCHECK, 0, 0) == BST_CHECKED ? Setting::tl_menu::yes : Setting::tl_menu::no,
 			};
 			::DestroyWindow(hwnd);
+			return 0;
+		}
+
+		if (LOWORD(wparam) == IDCANCEL && HIWORD(wparam) == BN_CLICKED) {
+			::SendMessageW(hwnd, WM_CLOSE, 0, 0);
 			return 0;
 		}
 		break;
@@ -417,7 +398,6 @@ HWND create_dialog(HWND parent, HMODULE dll_hinst, HFONT gui_font, dialog_cxt& c
 		dll_hinst, nullptr);
 	::ImmAssociateContext(min_edit, nullptr); // disable IME for this control.
 	set_control_font(min_edit, gui_font);
-	set_esc_hook(min_edit);
 
 	HWND const min_spin = ::CreateWindowExW(
 		0, UPDOWN_CLASSW, nullptr,
@@ -425,7 +405,6 @@ HWND create_dialog(HWND parent, HMODULE dll_hinst, HFONT gui_font, dialog_cxt& c
 		0, 0, 0, 0, // auto-buddy is set.
 		hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(ctrl_id::min_spin)),
 		dll_hinst, nullptr);
-	set_esc_hook(min_spin);
 	::SendMessageW(min_spin, UDM_SETRANGE32, context.current.cache_expire_minutes.min, context.current.cache_expire_minutes.max);
 	::SendMessageW(min_spin, UDM_SETPOS32, 0, context.current.cache_expire_minutes.get());
 
@@ -464,7 +443,6 @@ HWND create_dialog(HWND parent, HMODULE dll_hinst, HFONT gui_font, dialog_cxt& c
 		dll_hinst, nullptr);
 	::ImmAssociateContext(total_edit, nullptr); // disable IME for this control.
 	set_control_font(total_edit, gui_font);
-	set_esc_hook(total_edit);
 	::SetWindowTextW(total_edit, std::to_wstring(context.current.cache_total_dots.get()).c_str());
 
 	HWND const restart_separator = ::CreateWindowExW(
@@ -490,7 +468,6 @@ HWND create_dialog(HWND parent, HMODULE dll_hinst, HFONT gui_font, dialog_cxt& c
 		hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(ctrl_id::register_tl_menu)),
 		dll_hinst, nullptr);
 	set_control_font(register_tl_menu, gui_font);
-	set_esc_hook(register_tl_menu);
 	::SendMessageW(register_tl_menu, BM_SETCHECK,
 		context.current.register_tl_menu.get() == Setting::tl_menu::yes ? BST_CHECKED : BST_UNCHECKED, 0);
 
@@ -501,7 +478,6 @@ HWND create_dialog(HWND parent, HMODULE dll_hinst, HFONT gui_font, dialog_cxt& c
 		hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDOK)),
 		dll_hinst, nullptr);
 	set_control_font(ok_button, gui_font);
-	set_esc_hook(ok_button);
 
 	return hwnd;
 }
